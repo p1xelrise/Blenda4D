@@ -138,6 +138,26 @@ def test_modes():
     check(got == base, f"switched off: the clones as before: {got}")
 
 
+def test_with_sort():
+    """Modify Clone's Sort counts the children, not the material copies the Multi Shader makes of them."""
+    gen = scene()
+    for _ in range(3):
+        edit("ADD")
+    setv(gen, "Clones", "Sort")
+    for o in bpy.context.scene.objects:
+        o.select_set(o == gen)
+    bpy.context.view_layer.objects.active = gen
+    from blenda4d import moclone_fx_ui as ui
+    e = ui.create(bpy.context, "fx_plain")
+    e.b4d_fx_pos_on, e.b4d_fx_modclone_on, e.b4d_fx_modclone = False, True, 100.0
+    got = clones()
+    check([s for s, _m in got] == ["ico"] * 6 and len({m for _s, m in got}) == 3,
+          f"Sort at 100% with three materials: every clone the last child, materials still dealt: {got}")
+    e.b4d_fx_modclone = 0.0
+    got = clones()
+    check([s for s, _m in got] == ["cube"] * 6, f"Sort at 0%: every clone the first child: {got}")
+
+
 def test_signature_unchanged():
     gen = scene()
     sig = fx.signature(gen)
@@ -165,7 +185,7 @@ def test_switch():
     check(clones() == kept, "on again: the same clones")
 
 
-for t in (test_registered, test_modes, test_signature_unchanged, test_switch):
+for t in (test_registered, test_modes, test_with_sort, test_signature_unchanged, test_switch):
     try:
         t()
     except Exception:
