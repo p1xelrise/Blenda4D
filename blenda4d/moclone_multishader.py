@@ -101,7 +101,7 @@ class BLENDA4D_OT_ms_edit(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, props):
-        return {"ADD": "Add a slot for a material (the active object's material, if it has one)",
+        return {"ADD": "Add a slot, filled with the next material in the file that is not in the list yet",
                 "REMOVE": "Take this material out of the list (the material stays in the file)",
                 "UP": "Move up: an earlier material in Iterate and Along", "DOWN": "Move down: a later material in Iterate and Along"}[props.what]
 
