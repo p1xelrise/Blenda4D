@@ -124,6 +124,7 @@ def page(col, gen):
     have = cached(gen)
     body.label(text=f"Cached: frames {have[0]} to {have[1]}" if have else "Not cached: the clones are live",
                icon="CHECKMARK" if have else "INFO")
+    body.label(text="Kept inside the .blend file, which grows", icon="FILE_BLEND")
     row = body.row(align=True)
     row.enabled = gen.b4d_cache_on
     row.operator(BLENDA4D_OT_cache_bake.bl_idname, icon="REC").owner = gen.name
