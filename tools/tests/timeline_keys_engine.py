@@ -1,8 +1,8 @@
 # Headless test of timeline_keys.py, the Keys section of the right-click menu on any value: Previous and Next Key
 # land on the right frames, each option (direction, whole vector, which keys to delete) changes the result, Show Track
 # picks the track and opens its page, the section is drawn only for values with keys, it finds a node socket's keys,
-# and switching Blenda mode off leaves Blender's menu as it was.
-#   Blender -b --factory-startup --python tools/tests/timeline_keys_engine.py
+# a linked object with the same name as a local one is told apart, and switching Blenda mode off leaves Blender's menu as it was.
+#   Blender -b --factory-startup --python tools/tests/timeline_keys_engine.py -- <scratch folder>
 import os
 import sys
 import traceback
@@ -12,6 +12,7 @@ import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(ROOT, "..", "scratch")
 MENU = bpy.types.UI_MT_button_context_menu
 before = list(MENU._dyn_ui_initialize())        # Blender's own draw, and anything other add-ons added
 
@@ -142,7 +143,7 @@ def test_section():
     check(drawn(None) == [], "a button that is not a value gets no Keys section")
     ops = drawn((ob, "location", 0))
     check(len(ops) == 6 and not any(o[2].whole for o in ops), f"Position X: six items on X alone ({len(ops)})")
-    check(all(o[2].block == "objects|Cube|" and o[2].path == "location" and o[2].index == 0 for o in ops),
+    check(all(o[2].block == "objects|Cube||" and o[2].path == "location" and o[2].index == 0 for o in ops),
           "each item carries the value it was opened on")
     check([o[2].span for o in ops if o[0] == "blenda4d.key_delete"] == ["FRAME", "PREVIEW", "ALL"], "the three delete items")
     check(all(o[2].whole for o in drawn((ob, "location", 2))), "Position Z (no keys of its own): items act on X, Y and Z")
@@ -182,12 +183,27 @@ def test_target():
     sock.keyframe_insert("default_value", frame=40)
     block, path, index = K.target(SimpleNamespace(property=(sock, "default_value", -1)))
     check(block == mat.node_tree and path.endswith(".default_value"), f"a node socket gives its material's tree: {path}")
-    check(K.ref(block) == "materials|Keys Test|node_tree" and K.resolve(K.ref(block)) == mat.node_tree,
+    check(K.ref(block) == "materials|Keys Test|node_tree|" and K.resolve(K.ref(block)) == mat.node_tree,
           f"a material's own nodes are written and found again: {K.ref(block)}")
     _aim[0] = (block, path, index)
     sc.frame_set(1)
     check(go() == ({"FINISHED"}, 40), "Next Key on a material value goes to its key")
     check(K.target(SimpleNamespace(property=None)) is None, "no value under the mouse: nothing")
+
+
+def test_linked():
+    """A linked object named like a local one: each is written and found again as itself."""
+    path = os.path.join(OUT, "timeline_keys_lib.blend")
+    src = bpy.data.objects.new("Twin", None)
+    bpy.data.libraries.write(path, {src}, fake_user=True)
+    bpy.data.objects.remove(src)
+    local = bpy.data.objects.new("Twin", None)
+    with bpy.data.libraries.load(path, link=True) as (_src, dst):
+        dst.objects = ["Twin"]
+    linked = dst.objects[0]
+    check(linked is not None and linked.library is not None and local.library is None, "a local and a linked Twin")
+    check(K.resolve(K.ref(local)) == local and K.resolve(K.ref(linked)) == linked and K.ref(local) != K.ref(linked),
+          f"each Twin is found again as itself: {K.ref(local)} / {K.ref(linked)}")
 
 
 def test_switch():
@@ -199,7 +215,7 @@ def test_switch():
     check(K._section in MENU.draw._draw_funcs and MENU.draw._draw_funcs.count(K._section) == 1, "on again: once")
 
 
-for t in (test_registered, test_go, test_delete, test_track, test_section, test_under_mouse, test_target, test_switch):
+for t in (test_registered, test_go, test_delete, test_track, test_section, test_under_mouse, test_target, test_linked, test_switch):
     try:
         t()
     except Exception:

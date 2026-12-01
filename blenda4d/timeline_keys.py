@@ -45,25 +45,38 @@ def target(context):
     return block, path, index
 
 
+def _lib(block):
+    lib = getattr(block, "library", None)
+    return lib.filepath if lib is not None else ""
+
+
+def _find(coll, name, lib):
+    """The data-block with this name from this library ("" for the file's own): a linked item may share a local name."""
+    return next((b for b in getattr(bpy.data, coll, ()) if b.name == name and _lib(b) == lib), None)
+
+
 def ref(block):
-    """A data-block as text: "materials|Orange|node_tree" for a material's own nodes, "objects|Cube|" for an object."""
+    """A data-block as text: "materials|Orange|node_tree|" for a material's own nodes, "objects|Cube||" for an object;
+    the last part is the library's path for a linked one."""
     if getattr(block, "is_embedded_data", False):
         for coll in TREES:
             for owner in getattr(bpy.data, coll, ()):
                 if getattr(owner, "node_tree", None) == block:
-                    return f"{coll}|{owner.name}|node_tree"
+                    return f"{coll}|{owner.name}|node_tree|{_lib(owner)}"
         return ""
     for coll in DATA:
-        found = getattr(bpy.data, coll, {}).get(block.name)
-        if found is not None and found == block:
-            return f"{coll}|{block.name}|"
+        if _find(coll, block.name, _lib(block)) == block:
+            return f"{coll}|{block.name}||{_lib(block)}"
     return ""
 
 
 def resolve(text):
     coll, _bar, rest = text.partition("|")
-    name, _bar, sub = rest.rpartition("|")
-    block = getattr(bpy.data, coll, {}).get(name) if coll in DATA or coll in TREES else None
+    parts = rest.rsplit("|", 2)
+    if len(parts) != 3 or (coll not in DATA and coll not in TREES):
+        return None
+    name, sub, lib = parts
+    block = _find(coll, name, lib)
     return getattr(block, sub, None) if block is not None and sub else block
 
 
