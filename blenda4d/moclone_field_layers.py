@@ -119,6 +119,23 @@ def curve_tree():
     return t
 
 
+def own_curves(*_args):
+    """A duplicated effector (or a copied entry) points at the same curve: give every Curve layer after the first a
+    copy of its own, so editing one curve leaves the other alone."""
+    seen = set()
+    for ob in sorted(bpy.data.objects, key=lambda o: (o.library is not None, o.name)):
+        if ob.library is not None:
+            continue
+        for it in getattr(ob, "b4d_field_list", ()):
+            t = it.b4d_curve if getattr(it, "b4d_kind", "") == "CURVE" else None
+            if t is None:
+                continue
+            if t.name in seen:
+                it.b4d_curve = t.copy()
+                ob.update_tag()
+            seen.add(it.b4d_curve.name)
+
+
 # --- the list ---------------------------------------------------------------------------------------------------------------
 def row(left, right, eff, i, it):
     """Blend at the front of every row (the name side has the room); a layer's name (a click shows its settings)."""
@@ -248,9 +265,13 @@ def register():
     for lst, fn in HOOKS:
         if fn not in lst:
             lst.append(fn)
+    if own_curves not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(own_curves)
 
 
 def unregister():
+    if own_curves in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(own_curves)
     for lst, fn in HOOKS:
         if fn in lst:
             lst.remove(fn)

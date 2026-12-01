@@ -222,6 +222,22 @@ def test_layers_alone():
     bpy.context.scene.frame_set(1)
 
 
+def test_duplicate():
+    """A duplicated effector gets a curve of its own: turning the copy's curve leaves the first one as it was."""
+    gen, eff, fields = scene()
+    lay = add_layer(eff, "CURVE")
+    select([eff])
+    bpy.ops.object.duplicate()
+    copy = bpy.context.active_object
+    bpy.context.view_layer.update()
+    t1, t2 = lay.b4d_curve, copy.b4d_field_list[0].b4d_curve
+    check(copy != eff and t2 is not None and t1 != t2, f"the copy has its own curve: {t1.name} / {t2 and t2.name}")
+    pts = t2.nodes[L.CURVE_NODE].mapping.curves[0].points
+    pts[0].location = (0.0, 1.0)
+    check(tuple(t1.nodes[L.CURVE_NODE].mapping.curves[0].points[0].location) == (0.0, 0.0),
+          "turning the copy's curve leaves the first effector's curve alone")
+
+
 def test_switch():
     gen, eff, (fa, fb) = scene()
     eff.b4d_field_list.remove(next(j for j, it in enumerate(eff.b4d_field_list) if it.obj == fb))
@@ -241,7 +257,7 @@ def test_switch():
     check(L2.stack in fx.STACK and fx.STACK.count(L2.stack) == 1, "on again: once")
 
 
-for t in (test_registered, test_fields_and_blends, test_layers, test_layers_alone, test_switch):
+for t in (test_registered, test_fields_and_blends, test_layers, test_layers_alone, test_duplicate, test_switch):
     try:
         t()
     except Exception:
