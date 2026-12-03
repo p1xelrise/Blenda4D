@@ -121,7 +121,9 @@ def curve_tree():
 
 def own_curves(*_args):
     """A duplicated effector (or a copied entry) points at the same curve: give every Curve layer after the first a
-    copy of its own, so editing one curve leaves the other alone."""
+    copy of its own, so editing one curve leaves the other alone. Not while a render runs: no new data then."""
+    if bpy.app.is_job_running("RENDER"):
+        return
     seen = set()
     for ob in sorted(bpy.data.objects, key=lambda o: (o.library is not None, o.name)):
         if ob.library is not None:
