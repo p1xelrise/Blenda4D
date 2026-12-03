@@ -1,5 +1,5 @@
 # UI run of timeline_keys.py in a real window: the sample scene from tools/try_ui.py, keys on the cube's Position X
-# (10, 30) and Y (20), the Animation layout. The test right-clicks down the Coord. page until Blender's button menu
+# (10, 30) and Y (20), the Animation layout. The test right-clicks down the Coord. page (in each column) until Blender's button menu
 # hands the Keys section Position X (the page shows Y-up values, so this checks the swap back to Blender's axes), then
 # runs that section's items with the settings the menu wrote into them: Next Key (frame 1 -> 10), Show Track
 # (screenshot), Delete All Keys (X's track goes, Y's stays). Pop-up menus never show in a screenshot, and simulated
@@ -88,13 +88,16 @@ def ev(t, v, x=None, y=None):
     win().event_simulate(t, v, x=_at[0], y=_at[1])
 
 
-def probe(i):
-    """Right-click row i of the page (from the top), at the value column; the next step closes the menu."""
+COLUMNS = (0.62, 0.24)        # where a value sits: one column, or P on the left with R and S beside it
+
+
+def probe(i, fx):
+    """Right-click row i of the page (from the top), at fx of its width; the next step closes the menu."""
     def run():
         if st["hit"] is not None and ("Cube", "location", 2) in seen_all:
             return
         r = am_region()
-        x, y = r.x + int(r.width * 0.62), r.y + r.height - 60 - i * 10
+        x, y = r.x + int(r.width * fx), r.y + r.height - 60 - i * 10
         seen.clear()
         ev("MOUSEMOVE", "NOTHING", x, y)
         ev("RIGHTMOUSE", "PRESS", x, y)
@@ -154,8 +157,9 @@ def after_delete():
 
 
 PLAN += [keys, layout] + [lambda: None] * 8 + [coord, lambda: None, lambda: shot("tk_coord")]
-for i in range(40):
-    PLAN += [probe(i), close]
+for fx in COLUMNS:
+    for i in range(40):
+        PLAN += [probe(i, fx), close]
 PLAN += [lambda: None]
 PLAN += [lambda: None, run("Next Key"), lambda: None, after_next]
 PLAN += [run("Show Track"), lambda: None, lambda: None, after_track, lambda: shot("tk_track")]
