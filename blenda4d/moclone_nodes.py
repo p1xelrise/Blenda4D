@@ -29,7 +29,6 @@ CLONE_STEPS = []      # fn(nodes, links, o, n_children, geo) -> geo, after the e
 PICK_ATTRS = []       # point attributes (INT) holding the child for each Clones entry after Iterate and Random
 SHAPE_STEPS = []      # fn(nodes, links, o, shapes, pick) -> (shapes, pick): more shapes to clone, and which one each
                       # clone shows (moclone_multishader.py: one copy of each child per material)
-PICK = "b4d_pick"     # each clone's shape: its number in shapes (clone physics and Make Editable read it, picks())
 POINT_STEPS = []      # fn(nodes, links, o, geo) -> geo: the clone points after the effectors (moclone_cache.py: a Bake node)
 PLANES = [("XY", 0), ("ZY", 1), ("XZ", 2)]
 PER = [("Per Step", 0), ("End Point", 1)]
@@ -513,6 +512,9 @@ def shared_points(nodes, links, o, label="Cloner Points"):
         return shared(nodes.id_data, label, o, clone_points, SHARED_FROM)
     except (ValueError, KeyError):
         return clone_points(nodes, links, o)
+
+
+PICK = "b4d_pick"     # each clone's shape: its number in shapes (clone physics and Make Editable read it, picks())
 
 
 def stores_pick(tree):
