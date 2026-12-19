@@ -29,6 +29,7 @@ CLONE_STEPS = []      # fn(nodes, links, o, n_children, geo) -> geo, after the e
 PICK_ATTRS = []       # point attributes (INT) holding the child for each Clones entry after Iterate and Random
 SHAPE_STEPS = []      # fn(nodes, links, o, shapes, pick) -> (shapes, pick): more shapes to clone, and which one each
                       # clone shows (moclone_multishader.py: one copy of each child per material)
+PICK = "b4d_pick"     # each clone's shape: its number in shapes (clone physics and Make Editable read it, picks())
 POINT_STEPS = []      # fn(nodes, links, o, geo) -> geo: the clone points after the effectors (moclone_cache.py: a Bake node)
 PLANES = [("XY", 0), ("ZY", 1), ("XZ", 2)]
 PER = [("Per Step", 0), ("End Point", 1)]
@@ -514,6 +515,11 @@ def shared_points(nodes, links, o, label="Cloner Points"):
         return clone_points(nodes, links, o)
 
 
+def stores_pick(tree):
+    """Whether the Cloner's nodes keep each clone's pick (nodes from older files do not)."""
+    return any(n.bl_idname == "GeometryNodeStoreNamedAttribute" and n.inputs["Name"].default_value == PICK for n in tree.nodes)
+
+
 def cloner_material(gen):
     """The material on the Cloner itself (its Material tag), or None."""
     return next((sl.material for sl in getattr(gen, "material_slots", []) if sl.material), None) if gen else None
@@ -577,6 +583,8 @@ def build_cloner(nodes, links, o, kids, effect=None):
     pick = _pick(nodes, links, o, len(shapes), geo)
     for step in SHAPE_STEPS:
         shapes, pick = step(nodes, links, o, shapes, pick)
+    geo = _store(nodes, links, geo, PICK, "INT", pick)           # Blender numbers the instances anew when some shape is unused
+    pick = _attr(nodes, PICK, "INT")
     g2i = nodes.new("GeometryNodeGeometryToInstance")
     for g in reversed(shapes):                                   # the socket keeps the last link first
         links.new(g, g2i.inputs[0])
