@@ -426,15 +426,15 @@ def page(col, ob, key):
         _field_list(c, ob, i, t)
 
 
-def _field_list(col, ob, i, t):
-    """The stack, read from the bottom up: Blend, the field or layer, Opacity, up, down and remove on every row."""
+def _field_list(col, ob, i, t, path=""):
+    """t: what holds the list, the tag with number i or what is at path on the object. The stack, read from the bottom up: Blend, the field or layer, Opacity, up, down and remove on every row."""
     from . import icons
     from . import moclone_field_layers as layers
     from . import moclone_fx as fx
 
     def button(where, op, j, **kw):
         o = where.operator(op, **kw)
-        o.name, o.tag, o.index = ob.name, i, j
+        o.name, o.tag, o.path, o.index = ob.name, i, path, j
         return o
     box = col.column(align=True)
     box.use_property_split = False
@@ -465,43 +465,50 @@ def _field_list(col, ob, i, t):
         button(row, "blenda4d.ftag_field_remove", j, text="", icon="X", emboss=False)
     col.menu("BLENDA4D_MT_field_add", text="Add Field", icon="ADD")
     o = col.operator_menu_enum("blenda4d.ftag_layer_add", "kind", text="Add Layer", icon="ADD")
-    o.name, o.tag = ob.name, i
+    o.name, o.tag, o.path = ob.name, i, path
     if 0 <= t.field_index < len(t.fields) and layers.is_layer(t.fields[t.field_index]):
         layers.settings(col, t.fields[t.field_index])
 
 
-class BLENDA4D_OT_ftag_field_remove(bpy.types.Operator):
-    """Take this field out of the tag's list (the field stays in the scene)"""
+class _InList:
+    """An operator on a Fields list: a tag's (tag: its number on the object), or the one at path on the object."""
+    bl_options = {"REGISTER", "UNDO"}
+    name: bpy.props.StringProperty(options={"SKIP_SAVE"})
+    tag: bpy.props.IntProperty(options={"SKIP_SAVE"})
+    path: bpy.props.StringProperty(options={"SKIP_SAVE"})
+    index: bpy.props.IntProperty(options={"SKIP_SAVE"})
+
+    def find(self):
+        """(object, what holds the list: its fields and field_index)"""
+        ob = bpy.data.objects.get(self.name)
+        if ob is not None and self.path:
+            t = getattr(ob, self.path, None)
+            return (ob, t) if t is not None else (None, None)
+        return (ob, ob.b4d_ftags[self.tag]) if ob is not None and 0 <= self.tag < len(ob.b4d_ftags) else (None, None)
+
+    def changed(self, context, ob):
+        if self.path:
+            from . import moclone_fx_ui
+            moclone_fx_ui._restructure(None, context)
+        else:
+            _touch(ob)
+
+
+class BLENDA4D_OT_ftag_field_remove(_InList, bpy.types.Operator):
+    """Take this entry out of the list (a field stays in the scene)"""
     bl_idname = "blenda4d.ftag_field_remove"
     bl_label = "Remove Field"
-    bl_options = {"REGISTER", "UNDO"}
-    name: bpy.props.StringProperty()
-    tag: bpy.props.IntProperty()
-    index: bpy.props.IntProperty()
 
     def execute(self, context):
-        ob = bpy.data.objects.get(self.name)
-        if ob is None or not 0 <= self.tag < len(ob.b4d_ftags):
+        ob, t = self.find()
+        if t is None:
             return {"CANCELLED"}
-        t = ob.b4d_ftags[self.tag]
         if 0 <= self.index < len(t.fields):
             t.fields.remove(self.index)
             if self.index < t.field_index or t.field_index >= len(t.fields):      # the layer shown stays shown
                 t.field_index = max(t.field_index - 1, 0)
-        _touch(ob)
+        self.changed(context, ob)
         return {"FINISHED"}
-
-
-class _InTag:
-    """An operator on one entry (or the whole) of a tag's Fields list."""
-    bl_options = {"REGISTER", "UNDO"}
-    name: bpy.props.StringProperty(options={"SKIP_SAVE"})
-    tag: bpy.props.IntProperty(options={"SKIP_SAVE"})
-    index: bpy.props.IntProperty(options={"SKIP_SAVE"})
-
-    def find(self):
-        ob = bpy.data.objects.get(self.name)
-        return (ob, ob.b4d_ftags[self.tag]) if ob is not None and 0 <= self.tag < len(ob.b4d_ftags) else (None, None)
 
 
 def _layer_items(self, context):
@@ -512,8 +519,8 @@ def _layer_items(self, context):
 _ITEMS = []
 
 
-class BLENDA4D_OT_ftag_layer_add(_InTag, bpy.types.Operator):
-    """Put a layer on top of the tag's Fields list: it changes the value of everything below it"""
+class BLENDA4D_OT_ftag_layer_add(_InList, bpy.types.Operator):
+    """Put a layer on top of the Fields list: it changes the value of everything below it"""
     bl_idname = "blenda4d.ftag_layer_add"
     bl_label = "Add Layer"
     kind: bpy.props.EnumProperty(name="Layer", items=_layer_items, options={"SKIP_SAVE"})
@@ -525,11 +532,11 @@ class BLENDA4D_OT_ftag_layer_add(_InTag, bpy.types.Operator):
             return {"CANCELLED"}
         layers.new_layer(t.fields, self.kind)
         t.field_index = 0
-        _touch(ob)
+        self.changed(context, ob)
         return {"FINISHED"}
 
 
-class BLENDA4D_OT_ftag_layer_show(_InTag, bpy.types.Operator):
+class BLENDA4D_OT_ftag_layer_show(_InList, bpy.types.Operator):
     """Show this layer's settings under the list"""
     bl_idname = "blenda4d.ftag_layer_show"
     bl_label = "Show Layer"
@@ -543,7 +550,7 @@ class BLENDA4D_OT_ftag_layer_show(_InTag, bpy.types.Operator):
         return {"FINISHED"}
 
 
-class BLENDA4D_OT_ftag_field_move(_InTag, bpy.types.Operator):
+class BLENDA4D_OT_ftag_field_move(_InList, bpy.types.Operator):
     """Move this entry up or down: each one works on what is below it"""
     bl_idname = "blenda4d.ftag_field_move"
     bl_label = "Move Field"
@@ -557,7 +564,7 @@ class BLENDA4D_OT_ftag_field_move(_InTag, bpy.types.Operator):
         t.fields.move(self.index, to)
         if t.field_index in (self.index, to):                 # the layer shown stays shown
             t.field_index = to if t.field_index == self.index else self.index
-        _touch(ob)
+        self.changed(context, ob)
         return {"FINISHED"}
 
 

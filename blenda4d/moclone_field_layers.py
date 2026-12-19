@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Fields list as a layer stack: an effector's, and a field tag's (field_tags.py).
+"""The Fields list as a layer stack: an effector's, a field tag's (field_tags.py) and a Multi Shader's
+(moclone_multishader.py).
 
 The list is read from the bottom up: the value starts at none (or at full strength when the list has no field object)
 and each entry, from the lowest to the top, changes it. Every entry has a Blend mode and its Opacity:
@@ -195,7 +196,8 @@ def own_curves(*_args):
     for ob in sorted(bpy.data.objects, key=lambda o: (o.library is not None, o.name)):
         if ob.library is not None:
             continue
-        for it in [*getattr(ob, "b4d_field_list", ()), *(f for tag in getattr(ob, "b4d_ftags", ()) for f in tag.fields)]:
+        for it in [*getattr(ob, "b4d_field_list", ()), *(f for tag in getattr(ob, "b4d_ftags", ()) for f in tag.fields),
+                   *getattr(getattr(ob, "b4d_ms_stack", None), "fields", ())]:
             t = it.b4d_curve if getattr(it, "b4d_kind", "") == "CURVE" else None
             if t is None:
                 continue
